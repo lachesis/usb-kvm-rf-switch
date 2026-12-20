@@ -1,0 +1,16 @@
+App(
+    appid="pc_switch",
+    name="PC Switch",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="pc_switch_app",
+    requires=["gui", "input", "cli"],
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 3, 0),
+    fap_description="CableMatters PC selector with buttons and USB serial CLI",
+    sources=[
+        "pc_switch.c",
+        "nrf24_radio.c",
+        "xn297_known_codec.c",
+    ],
+)

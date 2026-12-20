@@ -1,0 +1,39 @@
+# Python and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+
+# Build products
+**/dist/
+**/build/
+.vscode/
+*.elf
+*.fap
+*.o
+*.a
+*.so
+
+# Raw RF recordings and generator logs
+*.iq
+*.npz
+*.log
+/captures/baseline.csv
+/captures/pc2.csv
+
+# Analysis products: keep selected reports, exclude raw artifacts
+captures/*
+!captures/*.md
+!captures/*summary*.txt
+!captures/remote-vs-flipper-power.txt
+
+# Personal conversation archive: keep local unless explicitly reviewed for publication
+user-messages.txt
+
+# Bulk reference material and nested repositories
+reference/
+inspiration/
+
+# Editor and OS files
+.DS_Store
+*.swp
+*~

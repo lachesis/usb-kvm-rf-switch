@@ -1,0 +1,15 @@
+App(
+    appid="xn297_capture",
+    name="XN297 Capture",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="xn297_capture_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="Passive Panchip XN297L packet discovery and capture",
+    sources=[
+        "xn297_capture.c",
+        "nrf24_radio.c",
+        "xn297_codec.c",
+    ],
+)

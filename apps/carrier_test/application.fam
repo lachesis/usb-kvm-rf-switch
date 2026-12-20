@@ -1,0 +1,14 @@
+App(
+    appid="carrier_test",
+    name="Carrier Test",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="carrier_test_app",
+    stack_size=2 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="500 ms minimum-power Si24R1 carrier on channel 54",
+    sources=[
+        "carrier_test.c",
+        "nrf24_radio.c",
+    ],
+)

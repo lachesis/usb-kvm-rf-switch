@@ -1,0 +1,15 @@
+App(
+    appid="xn297_known",
+    name="XN297 Known RX",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="xn297_known_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="Known-config enhanced XN297 receiver for the CableMatters remote",
+    sources=[
+        "xn297_known.c",
+        "nrf24_radio.c",
+        "xn297_known_codec.c",
+    ],
+)

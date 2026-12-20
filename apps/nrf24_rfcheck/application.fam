@@ -1,0 +1,11 @@
+App(
+    appid="nrf24_rfcheck",
+    name="nRF24 RF Check",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="nrf24_rfcheck_app",
+    stack_size=2 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="Passive nRF24/Si24R1 RPD and packet receive check",
+    sources=["nrf24_rfcheck.c"],
+)

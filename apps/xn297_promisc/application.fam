@@ -1,0 +1,15 @@
+App(
+    appid="xn297_promisc",
+    name="XN297 Promisc",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="xn297_promisc_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="Passive promiscuous 2.4 GHz raw capture for offline XN297 analysis",
+    sources=[
+        "xn297_promisc.c",
+        "nrf24_radio.c",
+        "xn297_codec.c",
+    ],
+)

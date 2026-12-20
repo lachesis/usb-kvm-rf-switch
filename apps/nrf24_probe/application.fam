@@ -1,0 +1,11 @@
+App(
+    appid="nrf24_probe",
+    name="nRF24 Probe",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="nrf24_probe_app",
+    stack_size=2 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="Passive Si24R1/nRF24 SPI and chip-select diagnostic",
+    sources=["nrf24_probe.c"],
+)

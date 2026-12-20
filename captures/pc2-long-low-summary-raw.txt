@@ -1,0 +1,32 @@
+
+captures/pc2-long-low-timing-raw.txt: 35 distinct PC2 packet events
+PID counts: Counter({3: 35})
+Frequency ranges: {3: (0.002418904213, 0.002418931935)}
+First bytes numeric: 03 23 33 43 53 63 73 83 93 B3 D3 E3
+First bytes by first occurrence: 33 73 D3 E3 03 23 43 53 63 83 93 B3
+  33: n=7 pids={3: 7} first=1.753524 last=12.921755
+  73: n=1 pids={3: 1} first=4.766311 last=4.766311
+  D3: n=1 pids={3: 1} first=8.807794 last=8.807794
+  E3: n=1 pids={3: 1} first=9.508389 last=9.508389
+  03: n=1 pids={3: 1} first=10.705191 last=10.705191
+  23: n=3 pids={3: 3} first=12.108278 last=12.247453
+  43: n=2 pids={3: 2} first=13.449001 last=13.495363
+  53: n=5 pids={3: 5} first=14.109062 last=14.340509
+  63: n=3 pids={3: 3} first=14.784212 last=14.969459
+  83: n=5 pids={3: 5} first=16.089714 last=16.321266
+  93: n=3 pids={3: 3} first=16.811615 last=16.950568
+  B3: n=3 pids={3: 3} first=18.108319 last=18.293816
+Press-like groups (gap > 200 ms): 13
+  00 t=1.753524..1.892415 n= 3 first=33 pids={3: 3}
+  01 t=4.766311..4.766311 n= 1 first=73 pids={3: 1}
+  02 t=8.807794..8.807794 n= 1 first=D3 pids={3: 1}
+  03 t=9.508389..9.508389 n= 1 first=E3 pids={3: 1}
+  04 t=10.705191..10.705191 n= 1 first=03 pids={3: 1}
+  05 t=12.108278..12.247453 n= 3 first=23 pids={3: 3}
+  06 t=12.782703..12.921755 n= 4 first=33 pids={3: 4}
+  07 t=13.449001..13.495363 n= 2 first=43 pids={3: 2}
+  08 t=14.109062..14.340509 n= 5 first=53 pids={3: 5}
+  09 t=14.784212..14.969459 n= 3 first=63 pids={3: 3}
+  10 t=16.089714..16.321266 n= 5 first=83 pids={3: 5}
+  11 t=16.811615..16.950568 n= 3 first=93 pids={3: 3}
+  12 t=18.108319..18.293816 n= 3 first=B3 pids={3: 3}

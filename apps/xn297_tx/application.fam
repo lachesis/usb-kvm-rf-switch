@@ -1,0 +1,15 @@
+App(
+    appid="xn297_tx",
+    name="XN297 PC1 TX",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="xn297_tx_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="Transmit the validated CableMatters PC1 enhanced XN297 packet",
+    sources=[
+        "xn297_tx.c",
+        "nrf24_radio.c",
+        "xn297_known_codec.c",
+    ],
+)

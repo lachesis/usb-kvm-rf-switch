@@ -1,0 +1,20 @@
+events=90 groups=9 independent_crc_failures=0
+group=00 source=remote PC2 counter=43 t=1.954369..2.190003 n=10 pids={2: 6, 0: 4} median_power=5115.6
+group=01 source=remote PC2 counter=53 t=2.572412..2.854725 n=14 pids={2: 7, 0: 7} median_power=6622.5
+group=02 source=remote PC2 counter=63 t=3.225092..3.456654 n=9 pids={2: 6, 0: 3} median_power=2044.6
+group=03 source=remote PC2 counter=73 t=3.853209..3.996325 n=8 pids={2: 4, 0: 4} median_power=2584.0
+group=04 source=flipper PC1 counter=73 t=7.015511..7.197773 n=8 pids={2: 4, 0: 4} median_power=14168.9
+group=05 source=flipper PC1 counter=83 t=8.978550..9.204354 n=12 pids={2: 6, 0: 6} median_power=15836.4
+group=06 source=flipper PC1 counter=93 t=10.996678..11.219301 n=8 pids={2: 5, 0: 3} median_power=20645.8
+group=07 source=flipper PC1 counter=A3 t=13.010660..13.236464 n=11 pids={2: 6, 0: 5} median_power=21359.3
+group=08 source=flipper PC1 counter=B3 t=15.024155..15.249138 n=10 pids={2: 4, 0: 6} median_power=12221.9
+
+Per-source/channel summary (median of per-press median fixed-window power):
+remote  ch69/PID2 presses=4 bursts=23 power_median=3473.5 IQR=2115.1..5309.7 median_magnitude=66.6
+remote  ch54/PID0 presses=4 bursts=18 power_median=4211.9 IQR=2871.8..5554.0 median_magnitude=73.1
+flipper ch69/PID2 presses=5 bursts=25 power_median=20785.0 IQR=20696.8..21330.9 median_magnitude=141.6
+flipper ch54/PID0 presses=5 bursts=24 power_median=10364.2 IQR=9575.7..11491.6 median_magnitude=104.4
+
+Relative received power (positive means physical remote is stronger):
+ch69/PID2: remote/flipper=0.167x (-7.77 dB)
+ch54/PID0: remote/flipper=0.406x (-3.91 dB)

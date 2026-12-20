@@ -1,0 +1,15 @@
+App(
+    appid="xn297_pair_tx",
+    name="XN297 Pair TX",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="xn297_pair_tx_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version=(0, 1, 0),
+    fap_description="Validate the captured XN297 channel 69/54 packet pair",
+    sources=[
+        "xn297_pair_tx.c",
+        "nrf24_radio.c",
+        "xn297_known_codec.c",
+    ],
+)

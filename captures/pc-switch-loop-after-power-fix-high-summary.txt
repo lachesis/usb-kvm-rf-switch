@@ -1,0 +1,23 @@
+distinct events 63
+commands Counter({2: 20, 3: 15, 4: 14, 1: 14})
+PIDs Counter({2: 62, 0: 1})
+frequency ranges by PID
+0 2453.964652 2453.964652
+2 2468.934961 2468.996599
+groups 13
+00 3.583499..3.767496 53/PC2 n=5 pids={2: 5} pair_ms=None
+01 5.622935..5.806979 63/PC3 n=6 pids={2: 5, 0: 1} pair_ms=3.9999999999995595
+02 7.697847..7.835845 73/PC4 n=4 pids={2: 4} pair_ms=None
+03 9.690363..9.874360 83/PC1 n=5 pids={2: 5} pair_ms=None
+04 11.740871..11.924872 93/PC2 n=5 pids={2: 5} pair_ms=None
+05 13.780718..13.964734 A3/PC3 n=5 pids={2: 5} pair_ms=None
+06 15.835964..16.015863 B3/PC4 n=5 pids={2: 5} pair_ms=None
+07 17.861637..18.043996 C3/PC1 n=5 pids={2: 5} pair_ms=None
+08 19.896123..20.080120 D3/PC2 n=5 pids={2: 5} pair_ms=None
+09 21.929979..22.113976 E3/PC3 n=4 pids={2: 4} pair_ms=None
+10 23.969004..24.153001 F3/PC4 n=5 pids={2: 5} pair_ms=None
+11 26.019356..26.203352 03/PC1 n=4 pids={2: 4} pair_ms=None
+12 28.059787..28.243783 13/PC2 n=5 pids={2: 5} pair_ms=None
+pair delays ms 1 3.9999999999995595 3.9999999999995595 3.9999999999995595
+repeat intervals PID 2 n 47 median/ms 45.99900000000012 range/ms 44.36100000000032 46.819000000000166
+independent CRC unique raw 14 failures 0
