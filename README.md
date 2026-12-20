@@ -4,6 +4,22 @@ Tools for decoding and replaying the CableMatters 202060-E four-way USB KVM
 remote. The remote uses a Panchip XN297L 2.4 GHz link. The current Flipper app
 can select PC1–PC4 with buttons or USB serial commands.
 
+## AI Disclosure
+
+All of the code and the vast majority of the documentation was written entirely
+by Mistral 5 Flash, using Opencode as a harness, running inside `wrr/drop`
+sandbox. I passed the Flipper Zero's /dev/ttyACM0 through to let the AI talk to
+it, and ran commands for it outside the sandbox to capture RF traffic using the
+HackRF.
+
+The total AI spend on this project was just under $5 on OpenRouter, which
+directed my traffic to the first-party Mistral API.
+
+The process took about 3 hours of wall-clock time in one sitting.
+
+All user messages passed to OpenCode, including my answers to its questions, can
+be found in `user-messages.txt`. Assistant messages are not included.
+
 ## Status
 
 - Enhanced XN297 framing, scrambling, and CRC are implemented and tested.
@@ -27,6 +43,7 @@ can select PC1–PC4 with buttons or USB serial commands.
   - SCK: **PB3**
 - PC3 / Extra 7 is unused.
 - The Flipper's CC1101 is sub-GHz and cannot be used for this 2.4 GHz link.
+- HackRF was used for RF validation and decoding
 
 ## Current transmit configuration
 
@@ -150,10 +167,7 @@ excluded by `.gitignore`.
 
 ## Privacy and secret review
 
-See `SECURITY.md` for the privacy review. Recording metadata and the personal
-`user-messages.txt` archive are kept local and ignored by default. Git history
-was reinitialized to keep the HackRF serial and recording metadata out of the
-new repository; the old-history backup is local and must not be shared.
+See `PRIVACY_REVIEW.md` for the privacy review.
 
 ## License
 

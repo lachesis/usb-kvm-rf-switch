@@ -1,0 +1,403 @@
+I have a 4 way USB switch / KVM from CableMatters. It has a small wireless remote that lets you switch it to PC 1,2,3, or 4. The remote uses a Panchip XN297L Single Chip 2.4GHz Transceiver. I want to detect and replay this, ideally using a CC1101 in a Flipper Zero (plugged into this machine and exposed at /dev/ttyACM0). Is this possible? How do we do it?
+
+
+
+ah i think i have an nrf24L01+ around here somewhere!
+
+
+
+dunno, it's on a dev board and plugged into the flipper zero - inspect at will.
+
+
+
+Try standard pinout
+
+
+
+begin build when ready. the board is connected. it's a dedicated flipper zero dev board for nrf24, labelled "nrf24 for flipper zero". the F0 can supply enough current, don't worry, i tested it. just make sure we can actually talk to the board still and that it works.
+
+
+
+the board is labelled pingequa, nrf24, professionally designed for flipper zero; it appears to just be a carrier for a smaller dev board with 8 pins.
+
+
+
+Done — all four
+
+
+
+let's start by just pressing 2 a few times and capturing that; let me know whn ready
+
+
+
+Done — pressed PC2
+
+
+
+Done — pressed PC2
+
+
+
+Switch works, no LED
+
+
+
+202060-E
+
+
+
+2.4 GHz SDR
+
+
+
+its a hackrf one connected to a portapack - how do i use it as just a hackrf again?
+
+
+
+it's plugged in, but you're in a sandbox - what files do i need to pass you?
+
+
+
+hackrf_info works but i can only pass you files as drivers - what file do you need?
+
+
+
+call hackrf_sample_rate_set(20.000 MHz)
+call hackrf_baseband_filter_bandwidth_set(15.000 MHz)
+Sweeping from 2400 MHz to 2500 MHz
+Stop with Ctrl-C
+
+Exiting...
+Total sweeps: 20 in 0.30177 seconds (66.28 sweeps/second)
+hackrf_close() done
+hackrf_exit() done
+fclose() done
+exit
+
+
+
+uploaded
+
+
+
+Capture uploaded
+
+
+
+Baseline uploaded
+
+
+
+High-gain uploaded
+
+
+
+I missed the window
+
+
+
+try again
+
+
+
+i pressed PC2 5x, then pressed and held for 5 seconds one more time
+
+
+
+Done — pressed PC2
+
+
+
+i also ran the higain capture with a -2 suffix on the hackrf so you can compare if needed. i pressed PC2 ~8 times and then held for 10 seconds.
+
+
+
+it's really not that important that the flipper zero be able to _receive_ the remote, rather that it be able to transmit. maybe we should work on transmitting PC1 and seeing if the switch picks it up, using the HackRF to close the loop?
+
+
+
+PC1 uploaded
+
+
+
+i wonder if the 2468.918 mhz transmissions are some kind of artifact? i noticed they seem much weaker every time.
+
+
+
+No change
+
+
+
+No change
+
+
+
+No change
+
+
+
+No change
+
+
+
+No change
+
+
+
+i did it. i doubled n. note: we have a shared directory we can use, so i'm not really "uploading" to sandbox, just running the commands u give. if u put a command in `run.sh`, i can up-enter more easily.
+
+
+
+aside: are we confident that we're even transmitting using the hackrf? what do you think about trying to transmit using the F0 while monitoring with the hackrf to validate?
+
+
+
+Recording started
+
+
+
+ur timing is garbage lol ... u didn't transmit in time. how about u make the cmd to kick off the transmit get emitted by run as well?
+
+
+
+Traceback (most recent call last):
+  File "/home/eswanson/x/usb-radio/tools/run_fap_logged.py", line 11, in <module>
+    import serial
+ModuleNotFoundError: No module named 'serial'
+
+
+
+Completed
+
+
+
+Completed
+
+
+
+Switch selected PC1
+
+
+
+It seems to work! :dancing: Let's figure out the commands for PC1 PC2 PC3 PC4, then build a flipper zero app that uses buttons to select (Up = 1, Right = 2, Down = 3, Left = 4) as well as exposes a serial app for debugging and switching to a specific PC. Let's also make a CLI app that detects and talks to the Flipper Zero over USB serial to select whichever PC we want.
+
+
+
+Both complete
+
+
+
+done?
+
+
+
+It launched. Pretty buttons worked, but was somewhat lossy. I had to press a couple times to get it to switch. Status worked. ./run.sh pc-switch 2 didn't work while the app was running, but once i closed the app with Back on the flipper, it kinda worked - similarly lossy. I was able to get it to work at least 1/3 times, and sometimes more.
+
+
+
+OK but no switch
+
+
+
+i am also a bit skeptical of that counter concept. did we actually see it go through all possibilities?
+
+
+
+uhh why is pc3 shorter?
+
+
+
+maybe we should try a new longer capture on the hackrf, and i can press PC2 20-30 times in a row, then you can decode and answer both the hopping question and the counter question?
+
+
+
+high then low, 25 presses, bit faster than 1 per second
+
+
+
+assume all PCs use the same counter and hop ordering. we don't have dual SDRs so you just need to guess on the hop order. use 5 repeats. update the app
+
+
+
+launch a sub-agent to write up a markdown description of this protocol that would be understandable to a smart layman while containing enough detail to build this transmitter. don't forget about the counter, repeat, and hopping timing information. include a brief description of the hardware involved both in the real remote, the switch, and the nrf24 board used to emulate in the flipper zer0.
+
+
+
+then continue updating the app and give me more testing commands.
+
+
+
+so i didn't do that. what i did instead was:
+(.venv) eswanson@wren ~/x/usb-radio$ while true; do for i in `seq 1 4`; do ./run.sh pc-switch $i; sleep 1; done ; done 130 ↵
+OK PC=1 SEQ=03 SENT=20/20 TOTAL=1060 LAST=OK
+OK PC=2 SEQ=13 SENT=20/20 TOTAL=1080 LAST=OK
+OK PC=3 SEQ=23 SENT=20/20 TOTAL=1100 LAST=OK
+OK PC=4 SEQ=33 SENT=20/20 TOTAL=1120 LAST=OK
+OK PC=1 SEQ=43 SENT=20/20 TOTAL=1140 LAST=OK
+OK PC=2 SEQ=53 SENT=20/20 TOTAL=1160 LAST=OK
+OK PC=3 SEQ=63 SENT=20/20 TOTAL=1180 LAST=OK
+OK PC=4 SEQ=73 SENT=20/20 TOTAL=1200 LAST=OK
+OK PC=1 SEQ=83 SENT=20/20 TOTAL=1220 LAST=OK
+OK PC=2 SEQ=93 SENT=20/20 TOTAL=1240 LAST=OK
+OK PC=3 SEQ=A3 SENT=20/20 TOTAL=1260 LAST=OK
+OK PC=4 SEQ=B3 SENT=20/20 TOTAL=1280 LAST=OK
+OK PC=1 SEQ=C3 SENT=20/20 TOTAL=1300 LAST=OK
+OK PC=2 SEQ=D3 SENT=20/20 TOTAL=1320 LAST=OK
+OK PC=3 SEQ=E3 SENT=20/20 TOTAL=1340 LAST=OK
+OK PC=4 SEQ=F3 SENT=20/20 TOTAL=1360 LAST=OK
+^COK PC=1 SEQ=03 SENT=20/20 TOTAL=1380 LAST=OK 
+
+while running ./run.sh capture-pc2-long-high again
+
+i observed that in the first run, it did 1,3,4; in the second run, it did 2,3,4; in the third run, it did 1,2,3,4 (then the capture ended).
+
+anything look sus or are we just seeing hop misses? how long does it take us to transmit the burst?
+
+if i press the buttons on the remote in the same rough sequence, it gets it every time
+
+
+
+definitely keep it the whole time :)
+
+
+
+1,2,4,1,2,1,3,4,3
+
+many more gaps this time :(
+
+OK PC=1 SEQ=43 SENT=20/20 TOTAL=500 LAST=OK
+OK PC=2 SEQ=53 SENT=20/20 TOTAL=520 LAST=OK
+OK PC=3 SEQ=63 SENT=20/20 TOTAL=540 LAST=OK
+OK PC=4 SEQ=73 SENT=20/20 TOTAL=560 LAST=OK
+OK PC=1 SEQ=83 SENT=20/20 TOTAL=580 LAST=OK
+OK PC=2 SEQ=93 SENT=20/20 TOTAL=600 LAST=OK
+OK PC=3 SEQ=A3 SENT=20/20 TOTAL=620 LAST=OK
+OK PC=4 SEQ=B3 SENT=20/20 TOTAL=640 LAST=OK
+OK PC=1 SEQ=C3 SENT=20/20 TOTAL=660 LAST=OK
+OK PC=2 SEQ=D3 SENT=20/20 TOTAL=680 LAST=OK
+OK PC=3 SEQ=E3 SENT=20/20 TOTAL=700 LAST=OK
+OK PC=4 SEQ=F3 SENT=20/20 TOTAL=720 LAST=OK
+OK PC=1 SEQ=03 SENT=20/20 TOTAL=740 LAST=OK
+OK PC=2 SEQ=13 SENT=20/20 TOTAL=760 LAST=OK
+OK PC=3 SEQ=23 SENT=20/20 TOTAL=780 LAST=OK
+OK PC=4 SEQ=33 SENT=20/20 TOTAL=800 LAST=OK
+
+
+
+do we just need more xmit power?
+
+
+
+1 4 1 2 4 1 3 4 2 3 
+
+OK PC=1 SEQ=C3 SENT=20/20 TOTAL=20 LAST=OK
+OK PC=2 SEQ=D3 SENT=20/20 TOTAL=40 LAST=OK
+OK PC=3 SEQ=E3 SENT=20/20 TOTAL=60 LAST=OK
+OK PC=4 SEQ=F3 SENT=20/20 TOTAL=80 LAST=OK
+OK PC=1 SEQ=03 SENT=20/20 TOTAL=100 LAST=OK
+OK PC=2 SEQ=13 SENT=20/20 TOTAL=120 LAST=OK
+OK PC=3 SEQ=23 SENT=20/20 TOTAL=140 LAST=OK
+OK PC=4 SEQ=33 SENT=20/20 TOTAL=160 LAST=OK
+OK PC=1 SEQ=43 SENT=20/20 TOTAL=180 LAST=OK
+OK PC=2 SEQ=53 SENT=20/20 TOTAL=200 LAST=OK
+OK PC=3 SEQ=63 SENT=20/20 TOTAL=220 LAST=OK
+OK PC=4 SEQ=73 SENT=20/20 TOTAL=240 LAST=OK
+OK PC=1 SEQ=83 SENT=20/20 TOTAL=260 LAST=OK
+OK PC=2 SEQ=93 SENT=20/20 TOTAL=280 LAST=OK
+OK PC=3 SEQ=A3 SENT=20/20 TOTAL=300 LAST=OK
+
+
+
+let's take another capture where i just do the same sequence by hand from the remote and report on the changes in the kvm like before, so we can compare power and timing and counts etc
+
+
+
+1 3 4 1 3 4 1 2 3 4 1 2 3 4 1 2 3 4  ... i think
+
+
+
+u know what? i unplugged my mouse and now it works way more reliably. my mouse is usb OR 2.4ghz. i think what was happening was my mouse was being plugged and unplugged by the loop transitions, and thus blitting its own 2.4GHz noise during that time. if i go to a 2 second sleep and run the loop, i only missed one transition out of 16, and pressing the remote buttons also missed only one. maybe we got it!?
+
+
+
+no. instead, give me 3db more transmit power, and issue 6 repeats instead of 5, and make the on-screen display of the flipper zero look more interesting. i'm thinking a button circle, with 1 2 3 4 at their positions? probably u can find an example in another flipper zero app in momentum.
+
+
+
+what dBm is the actual remote using? can the flipper zero capture answer this?
+
+
+
+Measure at -12 dBm
+
+
+
+can we also draw a little animation while transmitting without messing up our timing? if not, that's ok
+
+
+
+so that's not what i did. instead, i ran `capture-remote-manual-high` again, then pressed PC2 5x on the remote, then made the flipper transmit PC1 5x. the remote and flipper are right next to each other on the desk, about 2 ft from the hackrf. compare relative power amplitudes
+
+
+
+excellent. now, one more task. the end goal is to be able to switch my KVM from a PC in my lab. one strategy would be to plug the flipper zero into one of those PCs and let it do the work forever, but this is an expensive multitool, not a single function device. can we find a cheap dev board or USB dongle with an nrf24 or compatable radio alongside an ESP32 or similar chip that we can control over USB or wifi? Could we actually just make an ESP32 itself do this work? What about something like a M5NanoC6?
+
+
+
+are you sure? the M5NanoC6 can speak thread and zigbee, and i've seen people turn an esp32 into a freaking LTE device. perhaps there's a way?
+
+
+
+i just dropped some code into "inspiration" for you to look at. seeing that, is there a way to do it with just the C6 or an ESP32 S3?
+
+
+
+okay, if we go for a real nrf24 or whatever instead of an S3 hack, do you know of any dev boards we can use? what should i search? amazon preferred
+
+
+
+a
+
+
+
+can you find an existing, integrated dev board with both of these chips? links please.
+
+
+
+what about this?
+
+RF-Nano Board and Antenna Kit, NRF24L01+ Module Inside, Arduino Compatible, USB-C, Support Arduino IDE, ATmega328PB-AU Microcontroller for Prototyping DIY 
+
+Comes with 3dBi external antenna. By default, this board uses IPEX antenna. If you want use onboard antenna, you have to change the OR resistor manually, please refer to our docs carefully.
+100% compatible with Arduino Nano board. Upgraded to ATmega328PB microcontroller. Based on Arduino Nano footprint. ***The ATmega328PB is enhanced version of ATmega328P. While link to Arduino IDE, please choose ATmega328P version bootloader.
+Integrated NRF24L01+ module with 2.4G wireless transceiver, support 1 to many remote control. Max communication distance 11 ft (with on-board antenna) / 100 ft (with external antenna).
+USB Type-C port, easy connect with A to C and C to C cable.
+Support Arduino IDE and VS Code + PlatformIO plugin. Docs and examples on github.com/nulllaborg/rf-nano. 
+
+100% Compatible: Powered By ATmega328PB MCU
+
+The Atmel ATmega328PB is enhanced version of ATmega328P. Provides seamless Arduino library and code compatibility. 
+
+Built-In NRF24L01+ Module
+
+Features a built-in NRF24L01+ chip for seamless 2.4GHz communication. Save space and simplify your wiring by combining an Arduino Nano and wireless module into one compact board. 
+
+i cloned its support repo to rf-nano in inspiration folder
+
+
+
+done?
+
+
+
+i've ordered two of them, will be here in a few days, along with some esp32-s3 boards. let's do one more simple thing - build a standalone script that will find the flipper zero, then launch the app on the flipper if it's not running, then will send the PCx command, then close the app. if it needs libraries, it should use python and uv and inline script metadata. make it standalone and simple. also, we should install the final FAP app on my flipper so we can launch it from the UI too. oh, and after that, let's make this folder a git repo. git init, add a .gitignore, update the readme, add all the relevant stuff, and make an initial commit.
+
+
+
+1. move any recording or log files into a new directory `captures` or something like that
+2. write a `user-messages.txt` file which contains all of my messages to you over this project, separated by \n\n\n\n (yes, 4 newlines). read your opencode session history for this rather than trusting your own memory.
+3. review the project to make sure there's nothing secret in here that we shouldn't share publicly.
+
+
+
+Fresh clean history
