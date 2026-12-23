@@ -28,8 +28,11 @@ be found in `user-messages.txt`. Assistant messages are not included.
   repeats and four channels, but reliability testing is still ongoing.
 - The complete gap between the low and high channel pairs remains an
   assumption; only the within-pair ordering was measured directly.
-- RF-Nano and ESP32-S3 boards have been ordered for dedicated-controller ports;
-  those ports have not been validated yet.
+- **RF-Nano PC Switch v0.2.0** is validated on the Rev V3.0 board with
+  serial-only control. All four selections switched the KVM in the final
+  PC2 → PC3 → PC4 → PC1 regression. It boots at RF_PWR level 1 (-12 dBm on
+  nRF24L01+); the original minimum-power setting was unreliable for PC2–PC4.
+- An ESP32-S3 board has been ordered for another dedicated-controller port.
 
 ## Confirmed Flipper hardware
 
@@ -88,8 +91,8 @@ python3 -m venv .venv
 ./run.sh test-pc-switch
 ```
 
-The test target builds the FAP and runs the codec tests, 11 debugging-CLI tests,
-and 6 standalone-script tests.
+The test target builds the FAP and runs the codec tests and 21 unified-command
+tests.
 
 Install and launch the app:
 
@@ -100,37 +103,54 @@ Install and launch the app:
 The FAP is installed as `/ext/apps/GPIO/pc_switch.fap` and can also be opened
 from the Flipper's **GPIO → PC Switch** menu.
 
-## One-shot PC selection with `uv`
-
-`flipper_pc.py` is a standalone script with inline `uv` metadata. It finds one
-Flipper, opens PC Switch if necessary, sends the selection, exits through
-`pc exit`, and verifies closure with `loader info`.
+### RF-Nano serial firmware
 
 ```bash
-uv run flipper_pc.py 2
+./run.sh test-rfnano
+./run.sh flash-rfnano /dev/ttyUSB0
+pio device monitor --port /dev/ttyUSB0 --baud 115200
 ```
 
-Options:
+Type `1` through `4` to select a PC, or `status` for state. The optional `pc `
+prefix is accepted. See `apps/rfnano/README.md` for the Rev V3.0 pin mapping,
+all serial commands, and validation limits.
+
+## PC selection with `kvm-sw`
+
+`kvm-sw` is an executable Python script with inline `uv` metadata. Run it as
+`./kvm-sw` from the repository root, or deploy that file on your PATH as
+`kvm-sw`. It auto-detects exactly one Flipper Zero or RF-Nano. If both are
+connected, select one with `--device` and optionally `--port`.
 
 ```bash
-uv run flipper_pc.py --port /dev/ttyACM0 1
-uv run flipper_pc.py --force 3       # close another running app first
-uv run flipper_pc.py --timeout 10 4
+./kvm-sw 2                              # auto-detect one device
+./kvm-sw --device rfnano --port /dev/ttyUSB0 2
+./kvm-sw --device flipper --port /dev/ttyACM0 --force 3
+./kvm-sw --timeout 10 4
+./kvm-sw --list
 ```
 
-Another application is never closed unless `--force` is supplied. Momentum
-rejects `loader close` for this app, so the script deliberately uses `pc exit`
-and then checks that PC Switch is no longer running.
+On a Flipper, a selection opens PC Switch if necessary, transmits, exits through
+`pc exit`, and verifies closure. Add `--keep-open` to leave the app running.
+Another application is never closed unless `--force` is supplied. On an RF-Nano,
+the script first verifies `BOARD=RFNANO` with a status request, then sends the
+selection; this prevents a generic CH340 serial adapter from being used by mistake.
+Explicit `--device` and `--port` are available when USB metadata is unavailable.
 
-## Full debugging CLI
+## Debugging commands
+
+The same script accepts `status`, `payload`, `channel`, and `hops` on either
+device. `exit` applies only to the Flipper app. Debugging commands leave the
+Flipper app running.
 
 ```bash
-./run.sh pc-switch status
-./run.sh pc-switch 1
-./run.sh pc-switch payload C30077C2807F05FA
-./run.sh pc-switch channel 54     # six packets on one channel
-./run.sh pc-switch hops           # restore 24-packet hopping mode
-./run.sh pc-switch exit
+./kvm-sw --device flipper status
+./kvm-sw --device flipper --keep-open 1
+./kvm-sw --device flipper payload C30077C2807F05FA
+./kvm-sw --device flipper channel 54     # six packets on one channel
+./kvm-sw --device flipper hops           # restore 24-packet hopping mode
+./kvm-sw --device flipper exit
+./kvm-sw --device rfnano status
 ```
 
 On the Flipper, **Up=PC1**, **Right=PC2**, **Down=PC3**, **Left=PC4**,
@@ -153,7 +173,9 @@ absolute dBm measurements.
 
 ## Repository layout
 
-- `apps/pc_switch`: current button/serial KVM selector.
+- `apps/pc_switch`: current Flipper button/serial KVM selector.
+- `apps/rfnano`: dedicated RF-Nano Rev V3.0 serial-only KVM selector.
+- `kvm-sw`: unified Flipper/RF-Nano selection and debugging command.
 - `apps/xn297_tx`, `apps/xn297_pair_tx`, `apps/carrier_test`: transmit tests.
 - `apps/xn297_capture`, `apps/xn297_known`, `apps/xn297_promisc`: receivers.
 - `apps/nrf24_probe`, `apps/nrf24_rfcheck`: SPI and passive-RF checks.

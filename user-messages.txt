@@ -401,3 +401,104 @@ i've ordered two of them, will be here in a few days, along with some esp32-s3 b
 
 
 Fresh clean history
+
+
+
+## NEW SESSION - adding support for RFNano hardware ##
+
+
+
+
+i have plugged in an RFNano to /dev/ttyUSB0. enumerate it, then build a version of this firmware that works on it.
+
+
+
+you are permitted to flash it when ready. the rfnano firmware only needs to support serial in, no ui or buttons.
+
+
+
+huh ok i tested it a bit. 1 works - switches the kvm. other buttons report OK but don't switch the KVM
+
+
+
+OK RFNANO VER=0.1.0 SERIAL=115200 RADIO=OK CE=D7 CSN=D8
+ERR unknown command
+OK commands: 1..4 | status | payload <16hex> | channel <0-125> | hops | radio | help
+OK optional prefix: pc <command>; selections take 276 ms
+ERR unknown command
+OK commands: 1..4 | status | payload <16hex> | channel <0-125> | hops | radio | help
+OK optional prefix: pc <command>; selections take 276 ms
+OK VER=0.1.0 BOARD=RFNANO PC=1 MODE=HOP CH=54 NEXT=C3 LAST_SENT=0/24 TOTAL=0 LAST=-- RADIO=OK
+OK VER=0.1.0 PC=1 SEQ=C3 SENT=24/24 TOTAL=24 LAST=OK
+ERR unknown command
+OK commands: 1..4 | status | payload <16hex> | channel <0-125> | hops | radio | help
+OK optional prefix: pc <command>; selections take 276 ms
+OK VER=0.1.0 PC=2 SEQ=D3 SENT=24/24 TOTAL=48 LAST=OK
+OK VER=0.1.0 PC=2 SEQ=E3 SENT=24/24 TOTAL=72 LAST=OK
+OK VER=0.1.0 PC=3 SEQ=F3 SENT=24/24 TOTAL=96 LAST=OK
+OK VER=0.1.0 PC=4 SEQ=03 SENT=24/24 TOTAL=120 LAST=OK
+OK VER=0.1.0 BOARD=RFNANO PC=4 MODE=HOP CH=54 NEXT=13 LAST_SENT=24/24 TOTAL=120 LAST=OK RADIO=OK
+OK VER=0.1.0 PC=1 SEQ=13 SENT=24/24 TOTAL=144 LAST=OK
+OK VER=0.1.0 PC=2 SEQ=23 SENT=24/24 TOTAL=168 LAST=OK
+OK VER=0.1.0 PC=1 SEQ=33 SENT=24/24 TOTAL=192 LAST=OK
+OK VER=0.1.0 PC=3 SEQ=43 SENT=24/24 TOTAL=216 LAST=OK
+OK VER=0.1.0 PC=4 SEQ=53 SENT=24/24 TOTAL=240 LAST=OK
+OK VER=0.1.0 PC=2 SEQ=63 SENT=24/24 TOTAL=264 LAST=OK
+
+PC 1 worked every time. i manually switched back to 2 or 3 to test a few times. others did not.
+
+
+
+Flipper works
+
+
+
+closed my monitor
+
+
+
+Level 1 works
+
+
+
+Both work
+
+
+
+All four work
+
+
+
+it's not transmitting while idle right?
+
+
+
+i don't mind standby power, i just want to make sure it's quiet over the air when waiting
+
+
+
+there's a power led on this board - can it be controlled in software?
+
+
+
+yeah i'll just cut it off, thx. can you please update kvm-sw so it will work with either a flipper zero connected or this board?
+
+
+
+u called it `flipper-pc.py` - rename it to `kvm-sw` (which is how i deployed it). also, can we remove the other switch shell script?
+
+
+
+pc_switch.py (Recommended)
+
+
+
+reconnnected. i removed the pins and power led. test fully please to ensure radio works. sequence is 1 .. 2 .. 3 .. 4 .. 2, with 2 second sleeps in ..
+
+
+
+please repeat test sequence
+
+
+
+success

@@ -74,13 +74,28 @@ case "${1:-}" in
     ;;
   test-pc-switch)
     (cd apps/pc_switch && ../../.venv/bin/ufbt)
-    .venv/bin/python -m unittest discover -s tests -p 'test_pc_switch.py' -v
-    .venv/bin/python -m unittest discover -s tests -p 'test_flipper_pc.py' -v
+    .venv/bin/python -m unittest discover -s tests -p 'test_kvm_sw.py' -v
     cc -std=c11 -Wall -Wextra -Werror \
       -I apps/pc_switch \
       tests/test_xn297_known_codec.c apps/pc_switch/xn297_known_codec.c \
       -o /tmp/opencode/test-pc-switch-codec
     /tmp/opencode/test-pc-switch-codec
+    bash -n run.sh
+    ;;
+  build-rfnano)
+    pio run -d apps/rfnano
+    ;;
+  flash-rfnano)
+    pio run -d apps/rfnano -t upload --upload-port "${2:-/dev/ttyUSB0}"
+    ;;
+  test-rfnano)
+    pio run -d apps/rfnano
+    cmp apps/pc_switch/xn297_known_codec.c apps/rfnano/src/xn297_known_codec.c
+    cc -std=c11 -Wall -Wextra -Werror \
+      -I apps/rfnano/src \
+      tests/test_xn297_known_codec.c apps/rfnano/src/xn297_known_codec.c \
+      -o /tmp/opencode/test-rfnano-codec
+    /tmp/opencode/test-rfnano-codec
     bash -n run.sh
     ;;
   capture-remote-manual-high)
@@ -138,7 +153,7 @@ case "${1:-}" in
       > pc-switch-high-2463.log 2>&1 &
     capture_pid=$!
     sleep 1
-    .venv/bin/python pc_switch.py 1 > pc-switch-high-command.log 2>&1
+    ./kvm-sw --device flipper 1 > pc-switch-high-command.log 2>&1
     wait "$capture_pid"
     ;;
   validate-pc-switch-low)
@@ -154,15 +169,15 @@ case "${1:-}" in
       > pc-switch-low-2413.log 2>&1 &
     capture_pid=$!
     sleep 1
-    .venv/bin/python pc_switch.py 1 > pc-switch-low-command.log 2>&1
+    ./kvm-sw --device flipper 1 > pc-switch-low-command.log 2>&1
     wait "$capture_pid"
     ;;
   launch-pc-switch)
     (cd apps/pc_switch && ../../.venv/bin/ufbt launch)
     ;;
-  pc-switch)
+  kvm-sw)
     shift
-    .venv/bin/python pc_switch.py "$@"
+    ./kvm-sw "$@"
     ;;
   validate-pc1)
     hackrf_transfer \
@@ -185,7 +200,7 @@ case "${1:-}" in
     wait "$capture_pid"
     ;;
   *)
-    echo "Usage: $0 monitor-carrier|validate-carrier|capture-pc2-long-high|capture-pc2-long-low|capture-pc3|capture-pc4|test-pc-switch|capture-remote-manual-high|capture-remote-manual-low|capture-pc-switch-loop-high|capture-pc-switch-loop-low|validate-pc-switch-high|validate-pc-switch-low|launch-pc-switch|pc-switch|validate-pc1" >&2
+    echo "Usage: $0 monitor-carrier|validate-carrier|capture-pc2-long-high|capture-pc2-long-low|capture-pc3|capture-pc4|test-pc-switch|build-rfnano|flash-rfnano|test-rfnano|capture-remote-manual-high|capture-remote-manual-low|capture-pc-switch-loop-high|capture-pc-switch-loop-low|validate-pc-switch-high|validate-pc-switch-low|launch-pc-switch|kvm-sw|validate-pc1" >&2
     exit 2
     ;;
 esac

@@ -1,0 +1,509 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#   "pyserial>=3.5",
+# ]
+# ///
+"""Select a KVM input with one Flipper Zero or RF-Nano over USB serial."""
+
+import argparse
+import math
+import re
+import sys
+import time
+
+import serial
+from serial.tools import list_ports
+
+APP_NAME = "PC Switch"
+APP_PATH = "/ext/apps/GPIO/pc_switch.fap"
+BAUD_RATE = 115200
+FLIPPER_VID = 0x0483
+FLIPPER_PID = 0x5740
+RFNANO_VID = 0x1A86
+RFNANO_PID = 0x7523
+ANSI_RE = re.compile(
+    r"(?:\x1b\[[0-?]*[ -/]*[@-~]|\x9b[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_])"
+)
+PROMPT_RE = re.compile(r">:[ \t]*(?:\n)?$")
+DEVICE_TYPES = ("auto", "flipper", "rfnano")
+
+
+class KvmSwError(Exception):
+    """An error that can be reported without a traceback."""
+
+
+class UsageError(KvmSwError):
+    """Invalid command-line arguments."""
+
+
+class FlipperError(KvmSwError):
+    pass
+
+
+class RFNanoError(KvmSwError):
+    pass
+
+
+def clean(data):
+    if isinstance(data, (bytes, bytearray)):
+        data = bytes(data).decode("utf-8", errors="replace")
+    return ANSI_RE.sub("", data).replace("\r\n", "\n").replace("\r", "\n")
+
+
+def is_error(response):
+    lowered = response.lower()
+    return any(line.strip().startswith("ERR") for line in response.splitlines()) or (
+        "error:" in lowered
+        or "failed to" in lowered
+        or "loader is locked" in lowered
+        or "has to be closed manually" in lowered
+    )
+
+
+def excerpt(response):
+    return " | ".join(line.strip() for line in response.splitlines() if line.strip()) or "empty response"
+
+
+def emit_response(response):
+    """Print a response, sending ERR lines to stderr, and return an exit code."""
+    for line in response.splitlines():
+        if line.strip():
+            print(line, file=sys.stderr if line.strip().startswith("ERR") else sys.stdout)
+    return 1 if is_error(response) else 0
+
+
+def _identity(port):
+    return " ".join(
+        str(value or "")
+        for value in (port.manufacturer, port.product, port.serial_number)
+    ).lower()
+
+
+def is_flipper_port(port):
+    serial_number = (port.serial_number or "").lower()
+    return (
+        (port.vid == FLIPPER_VID and port.pid == FLIPPER_PID)
+        or "flipper" in _identity(port)
+        or serial_number.startswith("flip_")
+    )
+
+
+def is_rfnano_candidate(port):
+    identity = _identity(port)
+    return (
+        (port.vid == RFNANO_VID and port.pid == RFNANO_PID)
+        or "rfnano" in identity
+        or "rf-nano" in identity
+    )
+
+
+def _port_types(port):
+    types = []
+    if is_flipper_port(port):
+        types.append("flipper")
+    if is_rfnano_candidate(port):
+        types.append("rfnano")
+    return types
+
+
+def discover_devices(requested_device="auto"):
+    """Return (type, ListPortInfo) candidates without opening serial ports."""
+    candidates = []
+    for port in list_ports.comports():
+        for device_type in _port_types(port):
+            if requested_device in ("auto", device_type):
+                candidates.append((device_type, port))
+    return sorted(candidates, key=lambda item: (item[1].device, item[0]))
+
+
+def select_device(requested_port, requested_device="auto"):
+    """Select one device, rejecting ambiguous auto-detection before any RF command."""
+    if requested_device not in DEVICE_TYPES:
+        raise UsageError(f"Unknown device type '{requested_device}'")
+
+    if requested_port:
+        if requested_device != "auto":
+            return requested_device, requested_port
+        matches = [port for port in list_ports.comports() if port.device == requested_port]
+        types = _port_types(matches[0]) if matches else []
+        if len(types) == 1:
+            return types[0], requested_port
+        if len(types) > 1:
+            raise KvmSwError(
+                f"{requested_port} matches multiple device types; use --device flipper or --device rfnano"
+            )
+        raise KvmSwError(
+            f"Cannot auto-detect the device type on {requested_port}; "
+            "use --device flipper or --device rfnano"
+        )
+
+    candidates = discover_devices(requested_device)
+    if not candidates:
+        if requested_device == "auto":
+            raise KvmSwError(
+                "No Flipper Zero or RF-Nano found; connect one or use --port with --device"
+            )
+        raise KvmSwError(f"No {requested_device} found; connect one or use --port")
+    if len(candidates) > 1:
+        names = ", ".join(f"{device_type}:{port.device}" for device_type, port in candidates)
+        raise KvmSwError(
+            f"Multiple supported devices found ({names}); use --device flipper|rfnano and/or --port"
+        )
+    device_type, port = candidates[0]
+    return device_type, port.device
+
+
+def format_candidate(device_type, port):
+    description = port.product or port.description or port.manufacturer
+    text = f"{device_type} {port.device}"
+    if description:
+        text += f" ({description})"
+    if port.vid is not None and port.pid is not None:
+        text += f" vid:pid={port.vid:04x}:{port.pid:04x}"
+    return text
+
+
+def print_devices(requested_port, requested_device):
+    if requested_port and requested_device != "auto":
+        print(f"{requested_device} {requested_port}: status=override (not probed)")
+        return
+    candidates = discover_devices(requested_device)
+    if requested_port:
+        candidates = [item for item in candidates if item[1].device == requested_port]
+    if not candidates:
+        raise KvmSwError("No supported devices found")
+    for device_type, port in candidates:
+        print(format_candidate(device_type, port))
+
+
+class Flipper:
+    def __init__(self, port, timeout):
+        self.timeout = timeout
+        self.buffer = bytearray()
+        self.serial = serial.Serial(port, BAUD_RATE, timeout=0.2, write_timeout=timeout)
+
+    def close(self):
+        self.serial.close()
+
+    def read_prompt(self):
+        deadline = time.monotonic() + self.timeout
+        while True:
+            text = clean(self.buffer)
+            if PROMPT_RE.search(text):
+                self.buffer.clear()
+                return text
+            if time.monotonic() >= deadline:
+                raise FlipperError(f"Timed out waiting for Flipper prompt; partial: {excerpt(text)}")
+            chunk = self.serial.read(256)
+            if chunk:
+                self.buffer.extend(chunk)
+            else:
+                time.sleep(0.01)
+
+    def command(self, command):
+        self.serial.write(command.encode("ascii") + b"\r\n")
+        self.serial.flush()
+        text = clean(self.read_prompt())
+        text = PROMPT_RE.sub("", text)
+        lines = text.split("\n")
+        for index, line in enumerate(lines):
+            if line.strip() == command:
+                del lines[index]
+                break
+        return "\n".join(line for line in lines if line.strip()).strip()
+
+    def synchronize(self):
+        self.serial.reset_input_buffer()
+        self.buffer.clear()
+        self.command("")
+
+
+def running_app(info):
+    match = re.search(r'Application "([^"]+)" is running', info)
+    return match.group(1) if match else None
+
+
+def ensure_pc_switch(flipper, force):
+    info = flipper.command("loader info")
+    app = running_app(info)
+    if app == APP_NAME:
+        return
+    if app and not force:
+        raise FlipperError(f"{app} is running; close it or use --force")
+    if app:
+        response = flipper.command("loader close")
+        if is_error(response):
+            raise FlipperError(f"Could not close {app}: {excerpt(response)}")
+    response = flipper.command(f'loader open "{APP_PATH}"')
+    if is_error(response):
+        raise FlipperError(f"Could not open {APP_NAME}: {excerpt(response)}")
+
+
+def close_pc_switch(flipper):
+    response = flipper.command("pc exit")
+    if is_error(response):
+        raise FlipperError(f"Could not exit {APP_NAME}: {excerpt(response)}")
+    deadline = time.monotonic() + flipper.timeout
+    while True:
+        info = flipper.command("loader info")
+        if running_app(info) != APP_NAME:
+            return
+        if time.monotonic() >= deadline:
+            raise FlipperError(f"{APP_NAME} is still running: {excerpt(info)}")
+        time.sleep(0.05)
+
+
+class RFNano:
+    """Line-oriented RF-Nano transport with active identity verification."""
+
+    def __init__(self, port, timeout):
+        self.port = port
+        self.timeout = timeout
+        self.buffer = bytearray()
+        self.serial = serial.Serial(
+            port,
+            BAUD_RATE,
+            timeout=min(0.2, timeout),
+            write_timeout=timeout,
+        )
+
+    def close(self):
+        self.serial.close()
+
+    def _read_line(self, deadline):
+        while True:
+            newline = self.buffer.find(b"\n")
+            if newline >= 0:
+                raw = bytes(self.buffer[:newline])
+                del self.buffer[: newline + 1]
+                return raw.decode("utf-8", errors="replace").strip()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                partial = self.buffer.decode("utf-8", errors="replace")
+                raise RFNanoError(
+                    f"Timed out waiting for RF-Nano on {self.port}; partial: {excerpt(partial)}"
+                )
+            chunk = self.serial.read(256)
+            if chunk:
+                self.buffer.extend(chunk)
+            else:
+                time.sleep(min(0.01, remaining))
+
+    def _wait_for_boot(self):
+        # Opening the port commonly resets the ATmega. Give its boot message a
+        # chance to arrive before writing, but also support an already-running board.
+        deadline = time.monotonic() + min(2.0, self.timeout)
+        while True:
+            try:
+                line = self._read_line(deadline)
+            except RFNanoError:
+                return
+            if line.startswith("OK RFNANO "):
+                return
+
+    def _write(self, command):
+        self.serial.write(command.encode("ascii") + b"\n")
+        self.serial.flush()
+
+    def command(self, command, retry_on_boot=False):
+        self._write(command)
+        deadline = time.monotonic() + self.timeout
+        retried = False
+        while True:
+            line = self._read_line(deadline)
+            if line.startswith("OK RFNANO "):
+                if retry_on_boot and not retried:
+                    # The first status write reached the bootloader and was lost.
+                    # The application is now running, so it is safe to retry status.
+                    retried = True
+                    self._write(command)
+                    deadline = time.monotonic() + self.timeout
+                    continue
+                raise RFNanoError(f"{self.port} reset while waiting for a response")
+            if line:
+                return line
+
+    def verify(self):
+        self._wait_for_boot()
+        response = self.command("status", retry_on_boot=True)
+        if "BOARD=RFNANO" not in response:
+            raise RFNanoError(
+                f"{self.port} did not identify as an RF-Nano: {excerpt(response)}; "
+                "use --device to select the intended device explicitly"
+            )
+        return response
+
+
+def parse_command(words):
+    if not words:
+        raise UsageError("A command is required (or use --list)")
+    command = words[0]
+    arguments = words[1:]
+
+    if command == "list":
+        if arguments:
+            raise UsageError("list does not take arguments")
+        return "list", None
+    if command in {"1", "2", "3", "4"}:
+        if arguments:
+            raise UsageError(f"shortcut '{command}' does not take arguments")
+        return "select", int(command)
+    if command == "select":
+        if len(arguments) != 1 or arguments[0] not in {"1", "2", "3", "4"}:
+            raise UsageError("select requires one PC number from 1 to 4")
+        return "select", int(arguments[0])
+    if command in {"status", "hops", "exit"}:
+        if arguments:
+            raise UsageError(f"{command} does not take arguments")
+        return command, None
+    if command == "payload":
+        if len(arguments) != 1 or not re.fullmatch(r"[0-9a-fA-F]{16}", arguments[0]):
+            raise UsageError("payload requires exactly 16 hexadecimal characters")
+        return "payload", arguments[0]
+    if command == "channel":
+        if len(arguments) != 1:
+            raise UsageError("channel requires one integer from 0 to 125")
+        try:
+            channel = int(arguments[0], 10)
+        except ValueError:
+            raise UsageError("channel requires one integer from 0 to 125") from None
+        if not 0 <= channel <= 125:
+            raise UsageError("channel must be in the range 0 to 125")
+        return "channel", channel
+    raise UsageError(
+        f"Unknown command '{command}'. Expected list, status, select N, 1..4, "
+        "payload HEX, channel N, hops, or exit"
+    )
+
+
+def _positive_timeout(value):
+    try:
+        timeout = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("timeout must be a number of seconds") from None
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise argparse.ArgumentTypeError("timeout must be a finite number greater than zero")
+    return timeout
+
+
+def make_parser():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", help="serial port override (for example /dev/ttyACM0 or /dev/ttyUSB0)")
+    parser.add_argument(
+        "--device",
+        choices=DEVICE_TYPES,
+        default="auto",
+        help="device type (default: auto-detect exactly one supported device)",
+    )
+    parser.add_argument("--force", action="store_true", help="Flipper: close another running app first")
+    parser.add_argument(
+        "--keep-open",
+        action="store_true",
+        help="Flipper: leave PC Switch running after a selection (default: close it)",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=_positive_timeout,
+        default=8.0,
+        metavar="SECONDS",
+        help="seconds to wait for each serial response (default: 8)",
+    )
+    parser.add_argument("--list", action="store_true", dest="list_only", help="list detected devices and exit")
+    parser.add_argument(
+        "words",
+        nargs="*",
+        metavar="COMMAND",
+        help="list, status, select N, 1..4, payload HEX, channel N, hops, or exit",
+    )
+    return parser
+
+
+def run_flipper(port, args, action, value):
+    flipper = Flipper(port, args.timeout)
+    try:
+        flipper.synchronize()
+        ensure_pc_switch(flipper, args.force)
+
+        if action == "select" and not args.keep_open:
+            response = None
+            failure = None
+            try:
+                response = flipper.command(f"pc {value}")
+            except Exception as error:
+                failure = error
+            try:
+                close_pc_switch(flipper)
+            except Exception as error:
+                if failure is None:
+                    failure = error
+            if failure:
+                raise failure
+            return emit_response(response or "")
+
+        commands = {
+            "select": f"pc {value}",
+            "status": "pc status",
+            "payload": f"pc payload {value}",
+            "channel": f"pc channel {value}",
+            "hops": "pc hops",
+            "exit": "pc exit",
+        }
+        response = flipper.command(commands[action])
+        return emit_response(response)
+    finally:
+        flipper.close()
+
+
+def run_rfnano(port, args, action, value):
+    if action == "exit":
+        raise UsageError("exit applies only to the Flipper app; the RF-Nano firmware runs continuously")
+    radio = RFNano(port, args.timeout)
+    try:
+        verified_status = radio.verify()
+        if action == "status":
+            response = verified_status
+        else:
+            commands = {
+                "select": f"pc {value}",
+                "payload": f"payload {value}",
+                "channel": f"channel {value}",
+                "hops": "hops",
+            }
+            response = radio.command(commands[action])
+        return emit_response(response)
+    finally:
+        radio.close()
+
+
+def main(argv=None):
+    args = make_parser().parse_args(argv)
+    try:
+        if args.list_only:
+            if args.words:
+                raise UsageError("--list cannot be combined with a command")
+            print_devices(args.port, args.device)
+            return 0
+
+        action, value = parse_command(args.words)
+        if action == "list":
+            print_devices(args.port, args.device)
+            return 0
+        device_type, port = select_device(args.port, args.device)
+        if device_type == "flipper":
+            return run_flipper(port, args, action, value)
+        return run_rfnano(port, args, action, value)
+    except UsageError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    except (KvmSwError, serial.SerialException, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("error: interrupted", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

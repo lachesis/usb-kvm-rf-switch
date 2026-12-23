@@ -6,6 +6,7 @@ __pycache__/
 # Build products
 **/dist/
 **/build/
+**/.pio/
 .vscode/
 *.elf
 *.fap

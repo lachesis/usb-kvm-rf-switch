@@ -1,4 +1,24 @@
-# Flipper Zero / Si24R1 build
+# Firmware builds
+
+## RF-Nano Rev V3.0 serial build
+
+The dedicated ATmega328P port is in `apps/rfnano`; see its README for the full
+serial protocol and validation notes. It uses CE=D7, CSN=D8, and hardware SPI
+on D13/D11/D12, with no UI or buttons.
+
+```bash
+./run.sh test-rfnano
+./run.sh build-rfnano
+./run.sh flash-rfnano /dev/ttyUSB0
+pio device monitor --port /dev/ttyUSB0 --baud 115200
+```
+
+The target is `nanoatmega328new` (115200-baud bootloader). Radio setup and the
+transmit schedule match the Flipper port. The RF-Nano boots at RF_PWR level 1
+(`RF_SETUP=0x02`, -12 dBm on nRF24L01+), which passed all four KVM selections;
+`power <0..3>` overrides it until reset. Close the serial monitor before flashing.
+
+## Flipper Zero / Si24R1 build
 
 ## Hardware
 
@@ -39,8 +59,7 @@ The radio powers up once at startup, waits 5 ms, and remains powered with CE low
 | `apps/pc_switch/pc_switch.c` | Buttons, USB command handler, counter, and transmit schedule |
 | `apps/pc_switch/nrf24_radio.c` | Si24R1 SPI and GPIO driver |
 | `apps/pc_switch/xn297_known_codec.c` | Enhanced framing, scrambling, and CRC |
-| `pc_switch.py` | Full Flipper discovery and debugging CLI |
-| `flipper_pc.py` | Standalone `uv` one-shot select-and-close script |
+| `kvm-sw` | Unified Flipper/RF-Nano discovery, selection, and debugging CLI |
 | `run.sh` | Build, test, launch, CLI, and HackRF commands |
 | `tools/verify_enhanced_packet.py` | Independent raw-packet decoder and CRC check |
 
@@ -49,9 +68,9 @@ The radio powers up once at startup, waits 5 ms, and remains powered with CE low
 ```bash
 ./run.sh test-pc-switch
 ./run.sh launch-pc-switch
-./run.sh pc-switch status
-./run.sh pc-switch 1
-uv run flipper_pc.py 2       # select PC2, then close the app
+./kvm-sw --device flipper status
+./kvm-sw --device flipper 1  # select PC1, then close the app
+./kvm-sw --device rfnano --port /dev/ttyUSB0 2
 ```
 
 Buttons: **Up=PC1**, **Right=PC2**, **Down=PC3**, **Left=PC4**, **OK=resend**, **Back=exit**.
